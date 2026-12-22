@@ -1,4 +1,5 @@
 'use server'
+import { flush } from '@/lib/push'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { adminClient, createClient, requireProfile } from '@/lib/supabase/server'
@@ -10,6 +11,7 @@ export async function addGoalOrProject(f: FormData) {
   const me = await requireProfile()
   const table = s(f, 'table') === 'goals' ? 'goals' : 'projects'
   const { error } = await (await createClient()).from(table).insert({ title: s(f, 'title'), due: s(f, 'due'), ...(table === 'goals' ? { assignee: s(f, 'para') || null } : { owner: me.id, team: me.role === 'admin' && s(f, 'para') === 'equipe' }) })
+  if (!error) await flush()
   done(table === 'goals' ? '/metas' : '/projetos', error)
 }
 export async function setProgress(f: FormData) {
@@ -21,6 +23,7 @@ export async function setProgress(f: FormData) {
 export async function addEvent(f: FormData) {
   const me = await requireProfile()
   const { error } = await (await createClient()).from('events').insert({ title: s(f, 'title'), day: s(f, 'day'), hour: s(f, 'hour'), owner: me.id, team: me.role === 'admin' && s(f, 'para') === 'equipe' })
+  if (!error) await flush()
   done('/agenda', error)
 }
 export async function clock(f: FormData) {

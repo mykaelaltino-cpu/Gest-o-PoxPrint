@@ -1,4 +1,5 @@
 'use server'
+import { flush } from '@/lib/push'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient, requireProfile } from '@/lib/supabase/server'
@@ -10,6 +11,7 @@ export async function createTask(f: FormData) {
     assignee: me.role === 'admin' ? String(f.get('assignee')) : me.id,
   })
   if (error) redirect('/tarefas?erro=1')
+  await flush()
   revalidatePath('/', 'layout'); redirect('/tarefas')
 }
 export async function toggleTask(f: FormData) {
