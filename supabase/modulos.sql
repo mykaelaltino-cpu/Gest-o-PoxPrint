@@ -1,0 +1,22 @@
+create or replace function public.is_active() returns boolean language sql security definer set search_path = '' as
+$$ select exists(select 1 from public.profiles where id = auth.uid() and active) $$;
+create table public.projects (id uuid primary key default gen_random_uuid(), title text not null, due date not null, progress int not null default 0 check (progress between 0 and 100));
+create table public.goals (like public.projects including all);
+create table public.events (id uuid primary key default gen_random_uuid(), title text not null, day date not null, hour time not null, owner uuid not null references public.profiles on delete cascade);
+create table public.time_entries (id bigint generated always as identity primary key, user_id uuid not null references public.profiles on delete cascade, kind text not null check (kind in ('Entrada','Intervalo','Retorno','Saída')), at timestamptz not null default now());
+alter table public.projects enable row level security;
+alter table public.goals enable row level security;
+alter table public.events enable row level security;
+alter table public.time_entries enable row level security;
+create policy ler on public.projects for select to authenticated using (public.is_active());
+create policy gerir on public.projects for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy ler on public.goals for select to authenticated using (public.is_active());
+create policy gerir on public.goals for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy proprio on public.events for all to authenticated using (public.is_admin() or (public.is_active() and owner = auth.uid())) with check (public.is_active() and owner = auth.uid());
+create policy ler on public.time_entries for select to authenticated using (public.is_admin() or user_id = auth.uid());
+create policy bater on public.time_entries for insert to authenticated with check (public.is_active() and user_id = auth.uid());
+grant select, insert, update, delete on public.projects, public.goals, public.events to authenticated;
+grant select, insert, update on public.tasks to authenticated;
+grant select on public.time_entries to authenticated;
+grant insert (user_id, kind) on public.time_entries to authenticated;
+grant all on public.projects, public.goals, public.events, public.time_entries, public.tasks to service_role;

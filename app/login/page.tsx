@@ -1,0 +1,12 @@
+import Link from 'next/link'
+import { login } from '../actions'
+import { Shell, Submit, Password, field } from '@/components/auth-card'
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const q = await searchParams
+  return <Shell title="Entrar" erro={q.erro}><form action={login} className="grid gap-4">
+    <label className="grid gap-1.5 text-sm font-medium">E-mail<input name="email" type="email" required className={field} /></label>
+    <Password />
+    <label className="flex gap-2 text-sm"><input type="checkbox" name="manter" defaultChecked /> Manter sessão</label>
+    <Submit>Entrar</Submit><Link href="/recuperar" className="text-center text-sm text-primary">Esqueci minha senha</Link>
+  </form></Shell>
+}
