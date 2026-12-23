@@ -1,4 +1,5 @@
 'use server'
+import webpush from 'web-push'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { adminClient, createClient, requireProfile } from '@/lib/supabase/server'
@@ -52,4 +53,23 @@ export async function saveArt(order: string, path: string) {
 export async function approve(f: FormData) {
   await requireProfile(true)
   done('/pedidos/' + s(f, 'id'), (await adminClient().from('orders').update({ art_ok: true }).eq('id', s(f, 'id')).not('art_path', 'is', null)).error)
+}
+
+export async function testPush() {
+  const me = await requireProfile()
+  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim(), key = process.env.VAPID_PRIVATE_KEY?.trim()
+  if (!pub || !key) return 'Faltam as chaves VAPID nesta publicação.'
+  const db = adminClient()
+  const { data: subs, error } = await db.from('push_subscriptions').select('*').eq('user_id', me.id)
+  if (error) return 'Erro no banco: ' + error.message
+  if (!subs?.length) return 'Nenhum aparelho ativado para esta conta.'
+  try { webpush.setVapidDetails(process.env.NEXT_PUBLIC_SITE_URL!.trim().replace('http:', 'https:'), pub, key) }
+  catch (e) { return 'Chave ou endereço inválido: ' + (e as Error).message }
+  const results = await Promise.all(subs.map(s => {
+    const host = new URL(s.endpoint).hostname
+    return webpush.sendNotification(s.sub, JSON.stringify({ id: Date.now(), title: 'Teste de notificação', url: '/avisos' }), { urgency: 'high', TTL: 600 })
+      .then(r => `${host}: aceito (${r.statusCode})`)
+      .catch(e => `${host}: erro ${e.statusCode ?? ''} ${String(e.body ?? e.message).slice(0, 120)}`)
+  }))
+  return results.join(' | ')
 }
