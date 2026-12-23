@@ -1,4 +1,6 @@
 'use server'
+import { after } from 'next/server'
+import { flush } from '@/lib/push'
 import { createECDH } from 'node:crypto'
 import webpush from 'web-push'
 import { revalidatePath } from 'next/cache'
@@ -7,7 +9,7 @@ import { adminClient, createClient, requireProfile } from '@/lib/supabase/server
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
 const num = (f: FormData, k: string) => Number(s(f, k).replace(',', '.')) || 0
-function done(path: string, error: unknown) { if (error) redirect(path + '?erro=1'); revalidatePath('/', 'layout') }
+function done(path: string, error: unknown) { if (error) redirect(path + '?erro=1'); after(flush); revalidatePath('/', 'layout') }
 
 export async function subscribe(sub: { endpoint: string }) {
   const me = await requireProfile()
@@ -48,6 +50,7 @@ export async function saveArt(order: string, path: string) {
   await requireProfile()
   if (!path.startsWith(order + '/')) return false
   const { error } = await adminClient().from('orders').update({ art_path: path, art_ok: false }).eq('id', order)
+  after(flush)
   revalidatePath('/pedidos/' + order)
   return !error
 }

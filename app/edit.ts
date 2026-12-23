@@ -1,4 +1,6 @@
 'use server'
+import { after } from 'next/server'
+import { flush } from '@/lib/push'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { adminClient, createClient, requireProfile } from '@/lib/supabase/server'
@@ -13,6 +15,7 @@ export async function change(f: FormData) {
   const values = Object.fromEntries(allowed[table].filter(k => f.has(k)).map(k => [k, k === 'at' ? `${f.get(k)}:00-04:00` : String(f.get(k))]))
   const { data, error } = await (f.get('op') === 'delete' ? q.delete() : q.update(values)).eq('id', String(f.get('id'))).select('id')
   if (error || !data?.length) redirect(path + '?erro=1')
+  after(flush)
   revalidatePath('/', 'layout')
 }
 export async function addTime(f: FormData) {

@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation'
 import { adminClient, createClient, requireProfile } from '@/lib/supabase/server'
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
-function done(path: string, error: unknown) { if (error) redirect(path + '?erro=1'); revalidatePath('/', 'layout'); redirect(path) }
+function done(path: string, error: unknown) { if (error) redirect(path + '?erro=1'); after(flush); revalidatePath('/', 'layout'); redirect(path) }
 
 export async function addGoalOrProject(f: FormData) {
   const me = await requireProfile()
