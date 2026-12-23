@@ -29,6 +29,10 @@ export function PushButton() {
       const reg = await limit(navigator.serviceWorker.ready)
       step = 'inscrever o aparelho'
       setMsg('3/4 Inscrevendo o aparelho…')
+      // Inscrição feita com outra chave precisa ser desfeita antes.
+      const old = await reg.pushManager.getSubscription()
+      const used = old?.options.applicationServerKey
+      if (old && used && btoa(String.fromCharCode(...new Uint8Array(used))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== key) await old.unsubscribe()
       const sub = await limit(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }))
       step = 'salvar no banco'
       setMsg('4/4 Salvando…')
