@@ -1,4 +1,5 @@
 'use server'
+import { allowedKinds } from '@/lib/jornada'
 import { after } from 'next/server'
 import { flush } from '@/lib/push'
 import { revalidatePath } from 'next/cache'
@@ -29,11 +30,12 @@ export async function addEvent(f: FormData) {
 }
 export async function clock(f: FormData) {
   const me = await requireProfile(), db = await createClient()
-  const { data } = await db.from('time_entries').select('kind').eq('user_id', me.id).order('id', { ascending: false }).limit(1)
-  const next: Record<string, string[]> = { Entrada: ['Intervalo', 'Saída'], Intervalo: ['Retorno'], Retorno: ['Intervalo', 'Saída'] }
-  if (!(next[data?.[0]?.kind] ?? ['Entrada']).includes(s(f, 'kind'))) redirect('/jornada?erro=1')
+  const state = await allowedKinds(db, me.id)
+  if (state.error) redirect('/jornada?erro=' + encodeURIComponent(state.error.message))
+  if (!state.kinds.includes(s(f, 'kind'))) redirect('/jornada?erro=' + encodeURIComponent('Agora o próximo registro é: ' + state.kinds.join(' ou ')))
   const { error } = await db.from('time_entries').insert({ user_id: me.id, kind: s(f, 'kind') })
-  done('/jornada', error)
+  if (error) redirect('/jornada?erro=' + encodeURIComponent(error.message))
+  done('/jornada', null)
 }
 export async function saveProfile(f: FormData) {
   const me = await requireProfile()
