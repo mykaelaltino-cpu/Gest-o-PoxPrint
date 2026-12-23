@@ -1,4 +1,5 @@
 'use server'
+import { after } from 'next/server'
 import { flush } from '@/lib/push'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -11,12 +12,13 @@ export async function createTask(f: FormData) {
     assignee: me.role === 'admin' ? String(f.get('assignee')) : me.id,
   })
   if (error) redirect('/tarefas?erro=1')
-  await flush()
+  after(flush)
   revalidatePath('/', 'layout'); redirect('/tarefas')
 }
 export async function toggleTask(f: FormData) {
   await requireProfile()
   const { error } = await (await createClient()).from('tasks').update({ done_at: f.get('done') ? null : new Date().toISOString() }).eq('id', String(f.get('id')))
   if (error) redirect('/tarefas?erro=1')
+  after(flush)
   revalidatePath('/', 'layout')
 }

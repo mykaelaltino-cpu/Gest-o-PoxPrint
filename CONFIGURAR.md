@@ -1,5 +1,5 @@
 1. Rode supabase/schema.sql no SQL Editor.
-1b. Rode supabase/tarefas.sql e depois supabase/modulos.sql e supabase/agenda-equipe.sql e supabase/atualizacao-2.sql.
+1b. Rode supabase/tarefas.sql e depois supabase/modulos.sql e supabase/agenda-equipe.sql e supabase/atualizacao-2.sql, atualizacao-3.sql e atualizacao-4.sql.
 2. Authentication: desative "Allow new users to sign up".
 3. Crie seu usuário em Users e rode supabase/primeiro-admin.sql.
 4. URL Configuration: Site URL e Redirect URL `<site>/auth/confirm`.

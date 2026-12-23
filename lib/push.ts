@@ -11,6 +11,6 @@ export async function flush() {
     if (!data?.length) return
     const { data: subs } = await db.from('push_subscriptions').select('*').in('user_id', data.map(n => n.user_id))
     await Promise.all(data.flatMap(n => (subs ?? []).filter(s => s.user_id === n.user_id).map(s =>
-      webpush.sendNotification(s.sub, JSON.stringify(n)).catch(async e => { if ([404, 410].includes(e.statusCode)) await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint) }))))
+      webpush.sendNotification(s.sub, JSON.stringify(n), { urgency: 'high', TTL: 86400 }).catch(async e => { if ([404, 410].includes(e.statusCode)) await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint) }))))
   } catch (e) { console.error('push', e) }
 }

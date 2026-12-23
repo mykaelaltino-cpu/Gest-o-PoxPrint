@@ -14,8 +14,8 @@ export async function proxy(req: NextRequest) {
       },
     },
   })
-  const { data: { user } } = await db.auth.getUser()
+  const { data } = await db.auth.getClaims()
   const open = ['/login', '/recuperar', '/auth'].some(p => req.nextUrl.pathname.startsWith(p))
-  return !user && !open ? NextResponse.redirect(new URL('/login', req.url)) : res
+  return !data && !open ? NextResponse.redirect(new URL('/login', req.url)) : res
 }
 export const config = { matcher: ['/((?!_next|sw\\.js|manifest\\.webmanifest|.*\\.(?:png|svg|jpg|ico)$).*)'] }

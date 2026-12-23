@@ -1,5 +1,7 @@
 import Image from 'next/image'
 import { Nav } from './nav'
+import { Live } from './live'
+import { PushButton } from './push-button'
 import { logout } from '@/app/actions'
 
 export const modules: Record<string, string> = { 'meu-dia': 'Meu Dia', agenda: 'Agenda', projetos: 'Projetos', metas: 'Metas', jornada: 'Controle de Jornada', relatorios: 'Relatórios', configuracoes: 'Configurações' }
@@ -11,5 +13,5 @@ export function AppShell({ admin, children }: { admin: boolean; children: React.
   return <div className="min-h-screen lg:pl-60">
     <aside className="fixed inset-y-0 left-0 hidden w-60 overflow-y-auto bg-[#0d0f14] p-4 lg:block"><p className="mb-6">{brand}</p>{menu}</aside>
     <details className="bg-[#0d0f14] p-4 text-white lg:hidden"><summary className="cursor-pointer">{brand}</summary><div className="mt-3">{menu}</div></details>
-    {stripe}<main className="mx-auto grid max-w-6xl gap-6 p-4 sm:p-8">{children}</main></div>
+    {stripe}<Live /><main className="mx-auto grid max-w-6xl gap-6 p-4 sm:p-8"><PushButton />{children}</main></div>
 }
