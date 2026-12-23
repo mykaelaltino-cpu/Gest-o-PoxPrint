@@ -1,4 +1,5 @@
 'use server'
+import { createECDH } from 'node:crypto'
 import webpush from 'web-push'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -59,6 +60,9 @@ export async function testPush() {
   const me = await requireProfile()
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim(), key = process.env.VAPID_PRIVATE_KEY?.trim()
   if (!pub || !key) return 'Faltam as chaves VAPID nesta publicação.'
+  const ec = createECDH('prime256v1')
+  try { ec.setPrivateKey(Buffer.from(key, 'base64url')) } catch { return 'A chave privada é inválida.' }
+  if (ec.getPublicKey('base64url') !== pub) return `As chaves NÃO formam um par. A pública em uso começa com ${pub.slice(0, 8)}; a que combina com a privada começa com ${ec.getPublicKey('base64url').slice(0, 8)}.`
   const db = adminClient()
   const { data: subs, error } = await db.from('push_subscriptions').select('*').eq('user_id', me.id)
   if (error) return 'Erro no banco: ' + error.message
