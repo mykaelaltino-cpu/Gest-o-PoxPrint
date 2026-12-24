@@ -22,13 +22,15 @@ const current = cache(async () => {
   const db = await createClient()
   const { data } = await db.auth.getClaims()
   if (!data) return null
-  return { profile: (await db.from('profiles').select('*').eq('id', data.claims.sub).single()).data }
+  return { aal: data.claims.aal, profile: (await db.from('profiles').select('*').eq('id', data.claims.sub).single()).data }
 })
 export async function requireProfile(admin = false) {
   const found = await current()
   if (!found) redirect('/login')
-  const { profile } = found
+  const { profile, aal } = found
   if (!profile?.active) redirect('/login?erro=Conta sem acesso. Fale com o administrador.')
+  // Admin só entra depois do código do autenticador.
+  if (profile.role === 'admin' && aal !== 'aal2') redirect('/verificar')
   if (admin && profile.role !== 'admin') redirect('/dashboard')
   return profile
 }

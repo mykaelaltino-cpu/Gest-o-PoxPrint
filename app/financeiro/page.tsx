@@ -1,10 +1,12 @@
 import Link from 'next/link'
+import { allRows } from '@/lib/all-rows'
 import { AppShell } from '@/components/shell'
 import { createClient, requireProfile } from '@/lib/supabase/server'
 import { today } from '@/lib/tasks'
 export default async function Page() {
   await requireProfile(true)
-  const { data, error } = await (await createClient()).from('order_money').select('*, orders(service, due, clients(name))')
+  const db = await createClient()
+  const { data, error } = await allRows<any>((from, to) => db.from('order_money').select('*, orders(service, due, clients(name))').order('order_id').range(from, to))
   const rows = (data ?? []).map(r => ({ ...r, open: Math.max(0, Number(r.total) - Number(r.paid)) }))
   const sum = (v: number[]) => v.reduce((a, b) => a + b, 0)
   const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })

@@ -3,7 +3,7 @@ import { adminClient, requireProfile } from '@/lib/supabase/server'
 import { createEmployee, resend, toggle } from '../actions'
 import { Submit, field } from '@/components/auth-card'
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireProfile(true)
+  const me = await requireProfile(true)
   const q = await searchParams, admin = adminClient()
   const [{ data: people }, { data: auth }] = await Promise.all([admin.from('profiles').select('*').order('full_name'), admin.auth.admin.listUsers({ perPage: 1000 })])
   const confirmed = new Set(auth.users.filter(u => u.email_confirmed_at).map(u => u.id))
@@ -19,6 +19,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {people?.map(p => <li key={p.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
         <div className="min-w-0 flex-1"><a href={`/equipe/${p.id}`} className="font-medium text-primary">{p.full_name}</a><p className="text-muted-foreground">{p.email} · {p.job_title || 'Sem cargo'} · {p.active ? 'Ativo' : 'Desativado'} · {confirmed.has(p.id) ? 'Convite aceito' : 'Convite pendente'}</p></div>
         {!confirmed.has(p.id) && p.active && <form action={resend}><input type="hidden" name="email" value={p.email} /><button className="text-primary">Reenviar convite</button></form>}
-        <form action={toggle}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="active" value={String(!p.active)} /><button className="text-primary">{p.active ? 'Desativar' : 'Reativar'}</button></form>
+        {p.id !== me.id && <form action={toggle}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="active" value={String(!p.active)} /><button className="text-primary">{p.active ? 'Desativar' : 'Reativar'}</button></form>}
       </li>)}</ul></AppShell>
 }

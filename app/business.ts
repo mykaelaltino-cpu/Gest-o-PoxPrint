@@ -41,7 +41,9 @@ export async function addOrder(f: FormData) {
 }
 export async function setStage(f: FormData) {
   await requireProfile()
-  done('/pedidos/' + s(f, 'id'), (await (await createClient()).from('orders').update({ stage: s(f, 'stage') }).eq('id', s(f, 'id'))).error)
+  const { error } = await (await createClient()).from('orders').update({ stage: s(f, 'stage') }).eq('id', s(f, 'id'))
+  if (error?.message === 'arte nao aprovada') redirect('/pedidos/' + s(f, 'id') + '?erro=arte')
+  done('/pedidos/' + s(f, 'id'), error)
 }
 export async function setMoney(f: FormData) {
   await requireProfile(true)
