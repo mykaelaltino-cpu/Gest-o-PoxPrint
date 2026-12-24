@@ -3,7 +3,7 @@ import { login } from '../actions'
 import { Shell, Submit, Password, field } from '@/components/auth-card'
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const q = await searchParams
-  return <Shell title="Entrar" erro={q.erro}><form action={login} className="grid gap-4">
+  return <Shell title="Entrar" erro={['E-mail ou senha incorretos.', 'Link inválido ou expirado. Peça um novo.', 'Conta sem acesso. Fale com o administrador.'].find(m => m === q.erro)}><form action={login} className="grid gap-4">
     <label className="grid gap-1.5 text-sm font-medium">E-mail<input name="email" type="email" required className={field} /></label>
     <Password />
     <label className="flex gap-2 text-sm"><input type="checkbox" name="manter" defaultChecked /> Manter sessão</label>

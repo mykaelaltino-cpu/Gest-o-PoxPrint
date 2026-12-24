@@ -2,12 +2,12 @@ import Image from 'next/image'
 import { Nav } from './nav'
 import { Live } from './live'
 import { PushButton } from './push-button'
-import { logout } from '@/app/actions'
+import { LogoutButton } from './logout-button'
 
 export const modules: Record<string, string> = { 'meu-dia': 'Meu Dia', agenda: 'Agenda', projetos: 'Projetos', metas: 'Metas', jornada: 'Controle de Jornada', relatorios: 'Relatórios', configuracoes: 'Configurações' }
 export function AppShell({ admin, children }: { admin: boolean; children: React.ReactNode }) {
   const links = [['/dashboard', 'Dashboard'], ['/tarefas', 'Tarefas'], ['/avisos', 'Avisos'], ['/pedidos', 'Pedidos'], ['/clientes', 'Clientes'], ...(admin ? [['/financeiro', 'Financeiro']] : []), ...(admin ? [['/equipe', 'Equipe']] : []), ...Object.entries(modules).map(([k, v]) => ['/' + k, v])]
-  const menu = <nav className="grid gap-1"><Nav links={links} /><form action={logout}><button className="px-3 py-2 text-sm text-white/50">Sair</button></form></nav>
+  const menu = <nav className="grid gap-1"><Nav links={links} /><LogoutButton /></nav>
   const brand = <span className="flex items-center gap-3 font-semibold text-white"><Image src="/logo.jpg" alt="" width={44} height={44} className="rounded-lg" /> Pox Print Gestão</span>
   const stripe = <div className="h-1 bg-[linear-gradient(90deg,#00aeef_33%,#e6007e_33%_66%,#ffde00_66%)]" />
   return <div className="min-h-screen lg:pl-60">

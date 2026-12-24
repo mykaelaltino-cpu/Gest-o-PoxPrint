@@ -3,18 +3,21 @@ import { after } from 'next/server'
 import { flush } from '@/lib/push'
 import { createECDH } from 'node:crypto'
 import webpush from 'web-push'
+import { money } from '@/lib/money'
+import { isPushUrl } from '@/lib/push-url'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { adminClient, createClient, requireProfile } from '@/lib/supabase/server'
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
-const num = (f: FormData, k: string) => Number(s(f, k).replace(',', '.')) || 0
+const EARLY = ['Orçamento', 'Arte', 'Aprovação']
 function done(path: string, error: unknown) { if (error) redirect(path + '?erro=1'); after(flush); revalidatePath('/', 'layout') }
 
-export async function subscribe(sub: { endpoint: string }) {
+export async function subscribe(sub: { endpoint: string; keys?: { p256dh?: string; auth?: string } }) {
   const me = await requireProfile()
-  if (!sub.endpoint.startsWith('https://')) return false
-  return !(await adminClient().from('push_subscriptions').upsert({ endpoint: sub.endpoint, user_id: me.id, sub })).error
+  const { endpoint, keys } = sub ?? {}
+  if (!isPushUrl(endpoint) || typeof keys?.p256dh !== 'string' || typeof keys.auth !== 'string') return false
+  return !(await adminClient().from('push_subscriptions').upsert({ endpoint, user_id: me.id, sub: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } } })).error
 }
 export async function readAll() {
   const me = await requireProfile()
@@ -26,10 +29,15 @@ export async function addClient(f: FormData) {
 }
 export async function addOrder(f: FormData) {
   await requireProfile(true)
+  const total = money(s(f, 'total')), paid = money(s(f, 'paid'))
+  if (total === null || paid === null) redirect('/pedidos?erro=1')
   const db = await createClient()
   const { data, error } = await db.from('orders').insert({ client_id: s(f, 'client'), service: s(f, 'service'), due: s(f, 'due') }).select('id').single()
-  if (data) done('/pedidos', (await db.from('order_money').insert({ order_id: data.id, total: num(f, 'total'), paid: num(f, 'paid') })).error)
-  else done('/pedidos', error)
+  if (!data) return done('/pedidos', error)
+  const saved = await db.from('order_money').insert({ order_id: data.id, total, paid })
+  // Sem os valores o pedido não fica pela metade.
+  if (saved.error) await adminClient().from('orders').delete().eq('id', data.id)
+  done('/pedidos', saved.error)
 }
 export async function setStage(f: FormData) {
   await requireProfile()
@@ -37,26 +45,36 @@ export async function setStage(f: FormData) {
 }
 export async function setMoney(f: FormData) {
   await requireProfile(true)
-  done('/pedidos/' + s(f, 'id'), (await (await createClient()).from('order_money').upsert({ order_id: s(f, 'id'), total: num(f, 'total'), paid: num(f, 'paid') })).error)
+  const total = money(s(f, 'total')), paid = money(s(f, 'paid'))
+  if (total === null || paid === null) redirect('/pedidos/' + s(f, 'id') + '?erro=1')
+  done('/pedidos/' + s(f, 'id'), (await (await createClient()).from('order_money').upsert({ order_id: s(f, 'id'), total, paid })).error)
 }
 export async function uploadUrl(order: string, name: string) {
   await requireProfile()
   if (!/^[0-9a-f-]{36}$/.test(order)) return null
+  const admin = adminClient()
+  const { data: open } = await admin.from('orders').select('id').eq('id', order).in('stage', EARLY).maybeSingle()
+  if (!open) return null
   const path = `${order}/${Date.now()}-${name.replace(/[^\w.]/g, '_').slice(-60)}`
-  const { data } = await adminClient().storage.from('artes').createSignedUploadUrl(path)
+  const { data } = await admin.storage.from('artes').createSignedUploadUrl(path)
   return data ? { url: data.signedUrl, path } : null
 }
 export async function saveArt(order: string, path: string) {
   await requireProfile()
-  if (!path.startsWith(order + '/')) return false
-  const { error } = await adminClient().from('orders').update({ art_path: path, art_ok: false }).eq('id', order)
+  if (!/^[0-9a-f-]{36}$/.test(order) || !path.startsWith(order + '/') || !/^[\w.-]+$/.test(path.slice(37))) return false
+  const admin = adminClient()
+  // Só registra arquivo que realmente chegou ao bucket.
+  if (!(await admin.storage.from('artes').exists(path)).data) return false
+  const { data, error } = await admin.from('orders').update({ art_path: path, art_ok: false }).eq('id', order).in('stage', EARLY).select('id')
   after(flush)
   revalidatePath('/pedidos/' + order)
-  return !error
+  return !error && !!data?.length
 }
 export async function approve(f: FormData) {
   await requireProfile(true)
-  done('/pedidos/' + s(f, 'id'), (await adminClient().from('orders').update({ art_ok: true }).eq('id', s(f, 'id')).not('art_path', 'is', null)).error)
+  // Aprova só o arquivo que estava na tela: se a arte mudou nesse meio tempo, falha.
+  const { data, error } = await adminClient().from('orders').update({ art_ok: true }).eq('id', s(f, 'id')).eq('art_path', s(f, 'art')).select('id')
+  done('/pedidos/' + s(f, 'id'), error ?? !data?.length)
 }
 
 export async function testPush() {
@@ -67,8 +85,9 @@ export async function testPush() {
   try { ec.setPrivateKey(Buffer.from(key, 'base64url')) } catch { return 'A chave privada é inválida.' }
   if (ec.getPublicKey('base64url') !== pub) return `As chaves NÃO formam um par. A pública em uso começa com ${pub.slice(0, 8)}; a que combina com a privada começa com ${ec.getPublicKey('base64url').slice(0, 8)}.`
   const db = adminClient()
-  const { data: subs, error } = await db.from('push_subscriptions').select('*').eq('user_id', me.id)
+  const { data, error } = await db.from('push_subscriptions').select('*').eq('user_id', me.id)
   if (error) return 'Erro no banco: ' + error.message
+  const subs = data?.filter(x => isPushUrl(x.sub?.endpoint))
   if (!subs?.length) return 'Nenhum aparelho ativado para esta conta.'
   try { webpush.setVapidDetails(process.env.NEXT_PUBLIC_SITE_URL!.trim().replace('http:', 'https:'), pub, key) }
   catch (e) { return 'Chave ou endereço inválido: ' + (e as Error).message }

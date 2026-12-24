@@ -31,10 +31,10 @@ export async function addEvent(f: FormData) {
 export async function clock(f: FormData) {
   const me = await requireProfile(), db = await createClient()
   const state = await allowedKinds(db, me.id)
-  if (state.error) redirect('/jornada?erro=' + encodeURIComponent(state.error.message))
-  if (!state.kinds.includes(s(f, 'kind'))) redirect('/jornada?erro=' + encodeURIComponent('Agora o próximo registro é: ' + state.kinds.join(' ou ')))
+  if (state.error) redirect('/jornada?erro=1')
+  if (!state.kinds.includes(s(f, 'kind'))) redirect('/jornada?erro=ordem')
   const { error } = await db.from('time_entries').insert({ user_id: me.id, kind: s(f, 'kind') })
-  if (error) redirect('/jornada?erro=' + encodeURIComponent(error.message))
+  if (error) redirect('/jornada?erro=1')
   done('/jornada', null)
 }
 export async function saveProfile(f: FormData) {

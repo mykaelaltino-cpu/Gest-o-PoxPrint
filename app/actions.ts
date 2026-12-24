@@ -56,8 +56,9 @@ export async function toggle(f: FormData) {
   const me = await requireProfile(true)
   const id = text(f, 'id'), active = text(f, 'active') === 'true', admin = adminClient()
   if (id === me.id) go('/equipe', 'erro', 'Você não pode desativar a própria conta.')
-  const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? 'none' : '876000h' })
-  if (!error) await admin.from('profiles').update({ active }).eq('id', id)
+  // Primeiro o perfil: desativar corta o acesso ao banco na hora.
+  const saved = await admin.from('profiles').update({ active }).eq('id', id)
+  const error = saved.error ?? (await admin.auth.admin.updateUserById(id, { ban_duration: active ? 'none' : '876000h' })).error
   go('/equipe', error ? 'erro' : 'ok', error ? error.message : 'Acesso atualizado.')
 }
 export async function updateEmployee(f: FormData) {
