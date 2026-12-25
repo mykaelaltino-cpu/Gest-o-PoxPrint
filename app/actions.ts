@@ -6,18 +6,25 @@ import { adminClient, createClient, requireProfile } from '@/lib/supabase/server
 const text = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
 const go = (path: string, key: 'erro' | 'ok', msg: string): never => redirect(`${path}?${key}=${encodeURIComponent(msg)}`)
 const site = () => process.env.NEXT_PUBLIC_SITE_URL!
+const captcha = (f: FormData) => text(f, 'cf-turnstile-response') || undefined
+/** Erros de proteção do Supabase: CAPTCHA recusado ou tentativas demais. */
+const blocked = (e: { code?: string; status?: number } | null) =>
+  e?.code === 'captcha_failed' ? 'Aguarde a verificação de segurança terminar e tente de novo.'
+  : e?.status === 429 ? 'Muitas tentativas. Aguarde alguns minutos.' : null
 
 export async function login(f: FormData) {
   const keep = f.get('manter') === 'on'
   ;(await cookies()).set('pp_remember', keep ? '1' : '0', { httpOnly: true, sameSite: 'lax', maxAge: keep ? 31536000 : undefined })
   const db = await createClient(keep)
-  const { error } = await db.auth.signInWithPassword({ email: text(f, 'email'), password: String(f.get('senha')) })
-  if (error) go('/login', 'erro', 'E-mail ou senha incorretos.')
+  const { error } = await db.auth.signInWithPassword({ email: text(f, 'email'), password: String(f.get('senha')), options: { captchaToken: captcha(f) } })
+  if (error) go('/login', 'erro', blocked(error) ?? 'E-mail ou senha incorretos.')
   redirect('/dashboard')
 }
 export async function logout() { await (await createClient()).auth.signOut(); redirect('/login') }
 export async function recover(f: FormData) {
-  await (await createClient()).auth.resetPasswordForEmail(text(f, 'email'), { redirectTo: `${site()}/auth/confirm` })
+  const { error } = await (await createClient()).auth.resetPasswordForEmail(text(f, 'email'), { redirectTo: `${site()}/auth/confirm`, captchaToken: captcha(f) })
+  const stop = blocked(error)
+  if (stop) go('/recuperar', 'erro', stop)
   go('/recuperar', 'ok', 'Se o e-mail estiver cadastrado, você receberá um link.')
 }
 export async function confirm(f: FormData) {
