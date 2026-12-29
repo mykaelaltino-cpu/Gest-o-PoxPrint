@@ -101,3 +101,36 @@ export async function testPush() {
   }))
   return results.join(' | ')
 }
+
+// Editar e excluir: somente admin (requireProfile(true) exige o código do autenticador).
+export async function updateClient(f: FormData) {
+  await requireProfile(true)
+  const { data, error } = await (await createClient()).from('clients').update({ name: s(f, 'name'), phone: s(f, 'phone') }).eq('id', s(f, 'id')).select('id')
+  done('/clientes', !s(f, 'name') || error || !data?.length)
+}
+export async function deleteClient(f: FormData) {
+  await requireProfile(true)
+  const { data, error } = await (await createClient()).from('clients').delete().eq('id', s(f, 'id')).select('id')
+  // 23503: o cliente ainda tem pedidos.
+  if (error?.code === '23503') redirect('/clientes?erro=pedidos')
+  done('/clientes', error || !data?.length)
+}
+export async function updateOrder(f: FormData) {
+  await requireProfile(true)
+  const id = s(f, 'id'), service = s(f, 'service')
+  if (!service) redirect('/pedidos/' + id + '?erro=1')
+  const { data, error } = await adminClient().from('orders').update({ client_id: s(f, 'client'), service, due: s(f, 'due') }).eq('id', id).select('id')
+  done('/pedidos/' + id, error || !data?.length)
+}
+export async function deleteOrder(f: FormData) {
+  await requireProfile(true)
+  const id = s(f, 'id'), admin = adminClient()
+  const { data, error } = await admin.from('orders').delete().eq('id', id).select('id')
+  if (error || !data?.length) redirect('/pedidos/' + id + '?erro=1')
+  // Apaga também as artes (todas as versões) e os avisos que apontavam para o pedido.
+  const files = (await admin.storage.from('artes').list(id)).data
+  if (files?.length) await admin.storage.from('artes').remove(files.map(x => `${id}/${x.name}`))
+  await admin.from('notifications').delete().eq('url', '/pedidos/' + id)
+  done('/pedidos', null)
+  redirect('/pedidos')
+}

@@ -7,7 +7,7 @@ import { AppShell } from '@/components/shell'
 import { createClient, requireProfile } from '@/lib/supabase/server'
 export default async function Page({ searchParams }: { searchParams: Promise<{ v?: string; d?: string; erro?: string }> }) {
   const me = await requireProfile(), { v = 'mes', d = today(), erro } = await searchParams
-  const base = new Date((/^\d{4}-\d\d-\d\d$/.test(d) ? d : today()) + 'T12:00:00Z'), start = new Date(base)
+  const base = new Date((/^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) ? d : today()) + 'T12:00:00Z'), start = new Date(base)
   if (v === 'mes') start.setUTCDate(1)
   if (v !== 'dia') start.setUTCDate(start.getUTCDate() - start.getUTCDay())
   const days = Array.from({ length: v === 'dia' ? 1 : v === 'semana' ? 7 : 42 }, (_, i) => new Date(+start + i * 864e5).toISOString().slice(0, 10))
